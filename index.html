@@ -2,112 +2,303 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>3D Тюрьма — Jain</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Jain — Симулятор тюрьмы</title>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { overflow: hidden; background: #181c22; font-family: system-ui, sans-serif; }
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+    body { overflow: hidden; background: #14181f; font-family: system-ui, sans-serif; touch-action: none; }
+
     .hud {
-      position: fixed; top: 14px; left: 14px; z-index: 10;
-      background: rgba(20, 24, 30, 0.82); color: #f1f5f9;
-      padding: 10px 14px; border-radius: 10px; font-size: 13px;
-      border: 1px solid rgba(255,255,255,0.12);
+      position: fixed; top: 12px; left: 12px; z-index: 20;
+      background: rgba(18, 22, 28, 0.85); color: #f1f5f9;
+      padding: 10px 14px; border-radius: 12px; font-size: 13px;
+      border: 1px solid rgba(255,255,255,0.12); max-width: 320px;
     }
-    .hud b { display: block; margin-bottom: 4px; font-size: 14px; }
+    .hud b { display: block; font-size: 14px; margin-bottom: 3px; }
+    .hint { color: #94a3b8; font-size: 12px; margin-top: 4px; }
+
+    #joy-zone {
+      position: fixed; left: 20px; bottom: 24px; width: 120px; height: 120px;
+      border-radius: 50%; background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.18); z-index: 20;
+    }
+    #joy-knob {
+      position: absolute; left: 38px; top: 38px; width: 44px; height: 44px;
+      border-radius: 50%; background: rgba(255,255,255,0.35);
+      pointer-events: none;
+    }
+
+    #door-btn {
+      position: fixed; right: 20px; bottom: 32px; z-index: 20;
+      padding: 14px 18px; border-radius: 14px; border: 1px solid rgba(255,255,255,0.2);
+      background: rgba(37, 99, 235, 0.9); color: #fff; font-size: 14px; font-weight: 600;
+      display: none; cursor: pointer;
+    }
+    #door-btn:active { transform: scale(0.97); }
   </style>
 </head>
 <body>
   <div class="hud">
-    <b>Jain — 3D Макет тюрьмы</b>
-    Тяни, чтобы крутить • Щипок/колёсико — масштаб
+    <b>Jain — Симулятор тюрьмы</b>
+    <div id="status-text">Подойди к двери камеры, чтобы открыть</div>
+    <div class="hint">Телефон: джойстик слева, свайп для обзора. ПК: WASD + мышь.</div>
   </div>
+
+  <div id="joy-zone"><div id="joy-knob"></div></div>
+  <button id="door-btn">Открыть камеру</button>
 
   <script type="importmap">
     {
       "imports": {
-        "three": "https://unpkg.com/three@0.169.0/build/three.module.js",
-        "three/addons/": "https://unpkg.com/three@0.169.0/examples/jsm/"
+        "three": "https://unpkg.com/three@0.169.0/build/three.module.js"
       }
     }
   </script>
 
   <script type="module">
     import * as THREE from 'three';
-    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x1b2028);
+    scene.background = new THREE.Color(0x181d26);
+    scene.fog = new THREE.Fog(0x181d26, 25, 95);
 
-    const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 500);
-    camera.position.set(36, 28, 36);
+    const eyeHeight = 1.75;
+    const camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 150);
+    camera.position.set(0, eyeHeight, 14);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.shadowMap.enabled = true;
     document.body.appendChild(renderer.domElement);
 
-    const controls = new OrbitControls(camera, renderer.domElement);
-    controls.enableDamping = true;
-    controls.target.set(0, 1.5, 0);
-
-    // Свет
-    scene.add(new THREE.AmbientLight(0xffffff, 0.7));
-    const sun = new THREE.DirectionalLight(0xfff4e0, 1.4);
-    sun.position.set(25, 45, 20);
-    sun.castShadow = true;
-    scene.add(sun);
+    // Освещение
+    scene.add(new THREE.AmbientLight(0xffffff, 0.75));
+    const dirLight = new THREE.DirectionalLight(0xfff5e4, 1.3);
+    dirLight.position.set(20, 35, 18);
+    dirLight.castShadow = true;
+    scene.add(dirLight);
 
     // Материалы
-    const groundMat = new THREE.MeshStandardMaterial({ color: 0x3b424c, roughness: 0.9 });
-    const yardMat = new THREE.MeshStandardMaterial({ color: 0x555e68, roughness: 0.85 });
-    const wallMat = new THREE.MeshStandardMaterial({ color: 0x7a828c, roughness: 0.7 });
-    const blockMat = new THREE.MeshStandardMaterial({ color: 0x8e96a0, roughness: 0.65 });
-    const towerMat = new THREE.MeshStandardMaterial({ color: 0x626a73, roughness: 0.6 });
-    const roofMat = new THREE.MeshStandardMaterial({ color: 0x39414a, roughness: 0.5 });
+    const floorMat = new THREE.MeshStandardMaterial({ color: 0x3f4752, roughness: 0.85 });
+    const cellFloorMat = new THREE.MeshStandardMaterial({ color: 0x56606e, roughness: 0.8 });
+    const wallMat = new THREE.MeshStandardMaterial({ color: 0x7b8591, roughness: 0.7 });
+    const cellWallMat = new THREE.MeshStandardMaterial({ color: 0x67707d, roughness: 0.75 });
+    const barMat = new THREE.MeshStandardMaterial({ color: 0x242930, metalness: 0.7, roughness: 0.35 });
+    const bedMat = new THREE.MeshStandardMaterial({ color: 0x3b6998, roughness: 0.7 });
 
-    // Земля и прогулочный двор
-    const ground = new THREE.Mesh(new THREE.BoxGeometry(64, 1, 50), groundMat);
-    ground.position.y = -0.5;
-    ground.receiveShadow = true;
-    scene.add(ground);
+    // Пол комплекса
+    const floor = new THREE.Mesh(new THREE.BoxGeometry(60, 0.5, 50), floorMat);
+    floor.position.y = -0.25;
+    floor.receiveShadow = true;
+    scene.add(floor);
 
-    const yard = new THREE.Mesh(new THREE.BoxGeometry(18, 0.2, 22), yardMat);
-    yard.position.set(-14, 0.1, 4);
-    yard.receiveShadow = true;
-    scene.add(yard);
+    const colliders = [];
 
-    function addBox(w, h, d, x, y, z, mat) {
+    function addWall(w, h, d, x, y, z, mat = wallMat, blocksMovement = true) {
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
       mesh.position.set(x, y, z);
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       scene.add(mesh);
+      if (blocksMovement) {
+        colliders.push(new THREE.Box3().setFromObject(mesh));
+      }
       return mesh;
     }
 
-    // Стены периметра
-    addBox(56, 4.5, 1.2, 0, 2.25, -21, wallMat);
-    addBox(56, 4.5, 1.2, 0, 2.25, 21, wallMat);
-    addBox(1.2, 4.5, 43.2, -28, 2.25, 0, wallMat);
-    addBox(1.2, 4.5, 43.2, 28, 2.25, 0, wallMat);
+    // Внешние стены
+    addWall(52, 4.5, 1, 0, 2.25, -20);
+    addWall(52, 4.5, 1, 0, 2.25, 20);
+    addWall(1, 4.5, 41, -26, 2.25, 0);
+    addWall(1, 4.5, 41, 26, 2.25, 0);
 
-    // 4 сторожевые вышки по углам
-    const towers = [
-      [-28, -21], [28, -21], [-28, 21], [28, 21]
-    ];
-    towers.forEach(([x, z]) => {
-      addBox(3.4, 7.5, 3.4, x, 3.75, z, towerMat);
-      addBox(4.2, 0.6, 4.2, x, 7.8, z, roofMat);
+    // Блок камер: 4 камеры слева и 4 камеры справа вдоль коридора
+    const doors = [];
+
+    function buildCell(x, z, side) {
+      const cellW = 5.5;
+      const cellD = 5.5;
+      const wallH = 3.6;
+      const t = 0.35;
+
+      // Пол камеры
+      const cFloor = new THREE.Mesh(new THREE.BoxGeometry(cellW, 0.1, cellD), cellFloorMat);
+      cFloor.position.set(x, 0.05, z);
+      cFloor.receiveShadow = true;
+      scene.add(cFloor);
+
+      // Кровать внутри
+      const bed = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.55, 0.9), bedMat);
+      bed.position.set(x + (side === 'left' ? -1.4 : 1.4), 0.35, z - 1.2);
+      bed.castShadow = true;
+      scene.add(bed);
+
+      // Задняя и боковые стены камеры
+      const backZ = side === 'left' ? z - cellD / 2 : z + cellD / 2;
+      addWall(cellW, wallH, t, x, wallH / 2, backZ, cellWallMat);
+      addWall(t, wallH, cellD, x - cellW / 2, wallH / 2, z, cellWallMat);
+      addWall(t, wallH, cellD, x + cellW / 2, wallH / 2, z, cellWallMat);
+
+      // Передняя стена с проёмом под дверь (ширина проёма 1.6)
+      const frontZ = side === 'left' ? z + cellD / 2 : z - cellD / 2;
+      const sidePartW = (cellW - 1.6) / 2;
+      addWall(sidePartW, wallH, t, x - (1.6 / 2 + sidePartW / 2), wallH / 2, frontZ, cellWallMat);
+      addWall(sidePartW, wallH, t, x + (1.6 / 2 + sidePartW / 2), wallH / 2, frontZ, cellWallMat);
+
+      // Дверь-решётка
+      const doorGroup = new THREE.Group();
+      doorGroup.position.set(x, 0, frontZ);
+
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(1.5, 2.5, 0.14), barMat);
+      frame.position.set(0, 1.25, 0);
+      frame.castShadow = true;
+      doorGroup.add(frame);
+
+      // Визуальные прутья
+      for (let i = -0.5; i <= 0.5; i += 0.25) {
+        const bar = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.03, 0.03, 2.35, 8),
+          new THREE.MeshStandardMaterial({ color: 0x9aa5b4, metalness: 0.85, roughness: 0.25 })
+        );
+        bar.position.set(i, 1.25, 0);
+        doorGroup.add(bar);
+      }
+
+      scene.add(doorGroup);
+      doors.push({
+        group: doorGroup,
+        closedPos: x,
+        openPos: x + 1.45,
+        isOpen: false,
+        progress: 0,
+        interactPos: new THREE.Vector3(x, eyeHeight, frontZ + (side === 'left' ? 1.1 : -1.1))
+      });
+    }
+
+    for (let i = 0; i < 4; i++) {
+      const cx = -13.5 + i * 7.5;
+      buildCell(cx, -6.5, 'left');
+      buildCell(cx, 6.5, 'right');
+    }
+
+    // Управление поворотом камеры (свайп + перетаскивание мышью)
+    let yaw = 0;
+    let pitch = 0;
+    let lookPointerId = null;
+    let lastX = 0;
+    let lastY = 0;
+
+    // Джойстик
+    const joyZone = document.getElementById('joy-zone');
+    const joyKnob = document.getElementById('joy-knob');
+    let joyPointerId = null;
+    let moveX = 0;
+    let moveZ = 0;
+
+    joyZone.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      joyPointerId = e.pointerId;
+      updateJoystick(e.clientX, e.clientY);
     });
 
-    // Блоки камер
-    addBox(18, 4.2, 7, 10, 2.1, -11, blockMat);
-    addBox(18, 4.2, 7, 10, 2.1, 0, blockMat);
-    addBox(18, 4.2, 7, 10, 2.1, 11, blockMat);
+    function updateJoystick(clientX, clientY) {
+      const rect = joyZone.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const maxR = 38;
+      let dx = clientX - cx;
+      let dy = clientY - cy;
+      const dist = Math.hypot(dx, dy);
+      if (dist > maxR) {
+        dx = (dx / dist) * maxR;
+        dy = (dy / dist) * maxR;
+      }
+      joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+      moveX = dx / maxR;
+      moveZ = dy / maxR;
+    }
 
-    // Админблок и столовая
-    addBox(12, 3.8, 8, -14, 1.9, -12, blockMat);
-    addBox(13, 3.6, 8, -4, 1.8, 13, blockMat);
+    function resetJoystick() {
+      joyPointerId = null;
+      moveX = 0;
+      moveZ = 0;
+      joyKnob.style.transform = 'translate(0px, 0px)';
+    }
+
+    window.addEventListener('pointermove', (e) => {
+      if (e.pointerId === joyPointerId) {
+        updateJoystick(e.clientX, e.clientY);
+        return;
+      }
+      if (e.pointerId === lookPointerId) {
+        const dx = e.clientX - lastX;
+        const dy = e.clientY - lastY;
+        lastX = e.clientX;
+        lastY = e.clientY;
+        yaw -= dx * 0.005;
+        pitch = Math.max(-1.2, Math.min(1.2, pitch - dy * 0.005));
+      }
+    });
+
+    window.addEventListener('pointerup', (e) => {
+      if (e.pointerId === joyPointerId) resetJoystick();
+      if (e.pointerId === lookPointerId) lookPointerId = null;
+    });
+
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      lookPointerId = e.pointerId;
+      lastX = e.clientX;
+      lastY = e.clientY;
+    });
+
+    // Клавиатура для ПК
+    const keys = {};
+    window.addEventListener('keydown', (e) => {
+      keys[e.code] = true;
+      if (e.code === 'KeyE') toggleNearestDoor();
+    });
+    window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+    // Поиск ближайшей двери и открытие
+    const doorBtn = document.getElementById('door-btn');
+    const statusText = document.getElementById('status-text');
+    let nearestDoor = null;
+
+    function toggleNearestDoor() {
+      if (!nearestDoor) return;
+      nearestDoor.isOpen = !nearestDoor.isOpen;
+      updateDoorUi();
+    }
+
+    doorBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      toggleNearestDoor();
+    });
+
+    function updateDoorUi() {
+      if (!nearestDoor) {
+        doorBtn.style.display = 'none';
+        statusText.textContent = 'Подойди к двери камеры, чтобы открыть';
+        return;
+      }
+      doorBtn.style.display = 'block';
+      doorBtn.textContent = nearestDoor.isOpen ? 'Закрыть камеру' : 'Открыть камеру';
+      statusText.textContent = nearestDoor.isOpen
+        ? 'Камера открыта — можно зайти внутрь'
+        : 'Рядом дверь камеры — нажми кнопку или E';
+    }
+
+    function canMoveTo(nextX, nextZ) {
+      const r = 0.45;
+      const playerBox = new THREE.Box3(
+        new THREE.Vector3(nextX - r, 0.2, nextZ - r),
+        new THREE.Vector3(nextX + r, 1.7, nextZ + r)
+      );
+      for (const box of colliders) {
+        if (playerBox.intersectsBox(box)) return false;
+      }
+      return true;
+    }
 
     window.addEventListener('resize', () => {
       camera.aspect = window.innerWidth / window.innerHeight;
@@ -115,11 +306,70 @@
       renderer.setSize(window.innerWidth, window.innerHeight);
     });
 
+    const clock = new THREE.Clock();
+
     function animate() {
       requestAnimationFrame(animate);
-      controls.update();
+      const dt = Math.min(clock.getDelta(), 0.05);
+
+      let kForward = 0;
+      let kRight = 0;
+      if (keys['KeyW'] || keys['ArrowUp']) kForward += 1;
+      if (keys['KeyS'] || keys['ArrowDown']) kForward -= 1;
+      if (keys['KeyD'] || keys['ArrowRight']) kRight += 1;
+      if (keys['KeyA'] || keys['ArrowLeft']) kRight -= 1;
+
+      const forwardInput = kForward || -moveZ;
+      const rightInput = kRight || moveX;
+
+      const forwardVec = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+      const rightVec = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+
+      const wishX = forwardVec.x * forwardInput + rightVec.x * rightInput;
+      const wishZ = forwardVec.z * forwardInput + rightVec.z * rightInput;
+      const len = Math.hypot(wishX, wishZ);
+
+      if (len > 0.01) {
+        const speed = 5.5;
+        const stepX = (wishX / Math.max(1, len)) * speed * dt;
+        const stepZ = (wishZ / Math.max(1, len)) * speed * dt;
+
+        if (canMoveTo(camera.position.x + stepX, camera.position.z)) {
+          camera.position.x += stepX;
+        }
+        if (canMoveTo(camera.position.x, camera.position.z + stepZ)) {
+          camera.position.z += stepZ;
+        }
+      }
+
+      const euler = new THREE.Euler(pitch, yaw, 0, 'YXZ');
+      camera.quaternion.setFromEuler(euler);
+
+      // Анимация дверей
+      for (const d of doors) {
+        const target = d.isOpen ? 1 : 0;
+        d.progress += (target - d.progress) * Math.min(1, dt * 8);
+        d.group.position.x = THREE.MathUtils.lerp(d.closedPos, d.openPos, d.progress);
+      }
+
+      // Проверка ближайшей двери
+      let closest = null;
+      let minDist = 3.2;
+      for (const d of doors) {
+        const dist = camera.position.distanceTo(d.interactPos);
+        if (dist < minDist) {
+          minDist = dist;
+          closest = d;
+        }
+      }
+      if (closest !== nearestDoor) {
+        nearestDoor = closest;
+        updateDoorUi();
+      }
+
       renderer.render(scene, camera);
     }
+
     animate();
   </script>
 </body>
